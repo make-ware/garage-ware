@@ -18,6 +18,8 @@ digests, either works.
 You need a [running Garage cluster](https://garagehq.deuxfleurs.fr/documentation/quick-start/) with
 a layout applied and an admin token.
 
+**With Docker Compose** — the recommended path:
+
 ```bash
 git clone https://github.com/make-ware/garage-ware.git
 cd garage-ware
@@ -26,6 +28,24 @@ cp .env.docker.example .env.docker   # set GARAGE_ADMIN_URL, GARAGE_ADMIN_TOKEN,
 docker compose up -d
 docker compose logs garage-ware | grep '\[setup\]'
 ```
+
+**With plain Docker** (`docker run`) — no checkout needed: download
+[.env.docker.example](.env.docker.example), save it as `.env.docker` (that filename, not `.env`)
+and fill in the same three values.
+
+```bash
+docker run -d \
+  --name garage-ware \
+  --restart unless-stopped \
+  -p 8080:80 \
+  -v $PWD/data:/data \
+  --env-file .env.docker \
+  dastron/garage-ware:latest      # or ghcr.io/make-ware/garage-ware:latest
+
+docker logs garage-ware | grep '\[setup\]'
+```
+
+The health check ships in the image, so both paths get it.
 
 The banner prints a URL and a one-time claim token. Open the URL, create your account, paste the
 token — you are now the administrator, and land on `/admin/status`.
