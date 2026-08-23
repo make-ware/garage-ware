@@ -16,7 +16,7 @@ digests, either works.
 ## Quick start
 
 You need a [running Garage cluster](https://garagehq.deuxfleurs.fr/documentation/quick-start/) with
-a layout applied and an admin token, [scoped as below](#admin-token-scope).
+a layout applied and an admin token.
 
 ```bash
 git clone https://github.com/make-ware/garage-ware.git
@@ -41,32 +41,15 @@ checkout, uncomment the `build:` block in [docker-compose.yml](docker-compose.ym
 [docker/README.md](docker/README.md) has the full environment reference, SMTP and bucket-CORS
 setup, and a troubleshooting table.
 
-### Admin token scope
+### Admin token
 
-garage-ware calls exactly these admin-API operations, and nothing else:
+Create one on any Garage node:
 
 ```bash
-garage admin-token create --name garage-ware --scope \
-  GetClusterHealth,GetClusterStatus,GetClusterStatistics,\
-  GetClusterLayout,GetClusterLayoutHistory,UpdateClusterLayout,\
-  GetNodeStatistics,\
-  ListBuckets,GetBucketInfo,CreateBucket,UpdateBucket,DeleteBucket,\
-  ListKeys,GetKeyInfo,CreateKey,UpdateKey,DeleteKey,\
-  AllowBucketKey,DenyBucketKey,\
-  LaunchRepairOperation,ListWorkers,\
-  ListBlockErrors,RetryBlockResync
+garage admin-token create --name garage-ware
 ```
 
-A token issued before the repairs console — without `ListBlockErrors` and `RetryBlockResync` — keeps
-working; the Block errors card on `/admin/repairs` names the missing scope, and nothing else is
-affected.
-
-`ApplyClusterLayout`, `RevertClusterLayout` and `ClusterLayoutSkipDeadNodes` are deliberately not
-granted: layout staging only *stages* changes and hands you the `garage layout apply` command, so
-no fault here can rebalance your cluster
-([why](docs/ARCHITECTURE.md#cluster-layout-staging)). Nor are `PurgeBlocks` and `GetBlockInfo`: the
-repairs console can only retry a block resync, which is safe to repeat, while purging blocks is
-accepted data loss and stays a command you run ([why](docs/ARCHITECTURE.md#repairs)).
+For least-privilege scope and hardening, see [docs/ARCHITECTURE.md#admin-token-scope](docs/ARCHITECTURE.md#admin-token-scope).
 
 ### Before you invite anyone
 
