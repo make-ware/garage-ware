@@ -3,9 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, Copy, KeyRound } from 'lucide-react';
+import { ArrowLeft, Plus, KeyRound } from 'lucide-react';
 import { ProtectedRoute } from '@/components/auth/protected-route';
 import { OtpGatedDialog } from '@/components/auth/otp-gated-dialog';
+import {
+  KeySecretDialog,
+  type RevealedKeySecret,
+} from '@/components/storage/key-secret-dialog';
 import { api } from '@/lib/api-client';
 import { useFeatures } from '@/lib/setup/use-features';
 import { toast } from 'sonner';
@@ -19,7 +23,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   Dialog,
   DialogContent,
@@ -41,12 +44,6 @@ import type { AccessKey } from '@garage-ware/shared';
 
 type KeyRow = AccessKey & { expired?: boolean | null };
 
-interface CreatedSecret {
-  garage_key_id: string;
-  secret_access_key: string;
-  name: string;
-}
-
 function KeysView() {
   // Seeds all-off, so the claim button never flashes on a gated deployment.
   const { features } = useFeatures();
@@ -56,7 +53,7 @@ function KeysView() {
   const [keys, setKeys] = useState<KeyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
-  const [secret, setSecret] = useState<CreatedSecret | null>(null);
+  const [secret, setSecret] = useState<RevealedKeySecret | null>(null);
   const [name, setName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
@@ -113,11 +110,19 @@ function KeysView() {
       });
       setName('');
       setCreateOpen(false);
-      await refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Create failed');
+      return;
     } finally {
       setSubmitting(false);
+    }
+    // Outside the try above on purpose: by here the key exists and its secret
+    // is on screen, so a list that fails to reload must not report "Create
+    // failed" over the one dialog the user cannot afford to distrust.
+    try {
+      await refresh();
+    } catch {
+      toast.error('Key created, but the list could not be refreshed');
     }
   }
 
@@ -274,35 +279,10 @@ function KeysView() {
         </div>
       </div>
 
-      {secret && (
-        <Alert className="mb-6">
-          <AlertTitle>Save this secret now</AlertTitle>
-          <AlertDescription>
-            This is the only time you can see it. After this dialog closes the
-            secret is gone forever.
-            <div className="mt-3 space-y-2 font-mono text-xs">
-              <div>
-                <span className="text-muted-foreground">access key:</span>{' '}
-                {secret.garage_key_id}
-                <CopyButton text={secret.garage_key_id} />
-              </div>
-              <div>
-                <span className="text-muted-foreground">secret key:</span>{' '}
-                {secret.secret_access_key}
-                <CopyButton text={secret.secret_access_key} />
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              onClick={() => setSecret(null)}
-            >
-              I&apos;ve saved it
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+      {/* Modal on purpose: the secret is unrecoverable once this goes away,
+          and the key list below — every row a link — used to be one click
+          from discarding it. */}
+      <KeySecretDialog secret={secret} onAcknowledge={() => setSecret(null)} />
 
       <Card>
         <CardHeader>
@@ -353,22 +333,6 @@ function KeysView() {
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-function CopyButton({ text }: { text: string }) {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="ml-2 h-6 px-2"
-      onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        toast.success('Copied');
-      }}
-    >
-      <Copy className="h-3 w-3" />
-    </Button>
   );
 }
 
