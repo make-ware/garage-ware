@@ -42,13 +42,26 @@ export function OtpGatedDialog({
 }: OtpGatedDialogProps) {
   const [verified, setVerified] = useState(false);
 
-  function handleOpenChange(next: boolean) {
-    if (!next) setVerified(false);
-    onOpenChange(next);
+  // A verification is good for one opening. The reset keys on the `open` PROP
+  // rather than on Radix's close event, because that event only fires for a
+  // dismissal Radix itself saw (Escape, overlay, the X). A caller that closes
+  // by setting its own state — which is what every caller does after its
+  // action succeeds — never passed through it, so `verified` stayed true and
+  // the next opening skipped the OTP step entirely.
+  //
+  // It resets on the way IN, not on the way out: the body stays rendered for
+  // Radix's exit animation, and clearing `verified` on close would flash the
+  // OTP step through that fade. Adjusting state during render is the sanctioned
+  // form of "reset when a prop changes"; an effect would paint one frame of
+  // the stale, already-verified body first.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setVerified(false);
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         {verified ? (
@@ -58,7 +71,7 @@ export function OtpGatedDialog({
             active={open}
             actionLabel={actionLabel}
             onVerified={() => setVerified(true)}
-            onCancel={() => handleOpenChange(false)}
+            onCancel={() => onOpenChange(false)}
           />
         )}
       </DialogContent>
